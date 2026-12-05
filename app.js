@@ -6,7 +6,7 @@
 
 const $ = (id) => document.getElementById(id);
 const STATE_KEY = 'narrhalla.state.v1';
-const APP_VERSION = '0.9.5';
+const APP_VERSION = '0.10.0';
 const PEAK_COUNT = 600;   // Punkte der Übersichts-Wellenform
 const HI_RATE = 100;      // Punkte pro Sekunde der Detail-Wellenform
 const PALETTE = [
@@ -966,6 +966,19 @@ function gridBeats(from, to, bpm, oneAt) {
 
 /* ---------- Playback ---------- */
 const cueIn = (t) => t?.cueIn || 0;
+// vorübergehender Startpunkt (runder Griff oben in der Musik-Leiste); ohne Griff = Anfang
+const startPoint = (t) => (t?.startAt != null ? t.startAt : cueIn(t));
+function setStartPoint(t, sec, msg = true) {
+  if (!t) return;
+  t.startAt = sec == null ? null : Math.round(clamp(sec, 0, t.duration - 0.05) * 1000) / 1000;
+  save();
+  renderNow();
+  draw();
+  if (msg) {
+    const c = t.startAt != null ? countAt(t, t.startAt + 0.001) : null;
+    toast(t.startAt == null ? 'Startpunkt wieder am Anfang' : `Startpunkt bei ${fmt(t.startAt, true)}${c?.count ? ` (Zählzeit ${c.count})` : ''}`, 2000);
+  }
+}
 const cueOut = (t) => (t && t.cueOut != null ? t.cueOut : t?.duration ?? 0);
 
 let loadToken = 0;
@@ -1058,7 +1071,9 @@ function stop() {
   cancelFade();
   audio.pause();
   const t = current();
-  if (t) audio.currentTime = cueIn(t);
+  if (t) audio.currentTime = startPoint(t);
+  lastPos = audio.currentTime;
+  resetCountSchedule();
   draw();
 }
 
@@ -1093,10 +1108,11 @@ function jump(dir) {
   seek(b[clamp(target, 0, b.length - 1)]);
 }
 
+// „Zum Startpunkt“ – ohne gesetzten Griff: von vorn
 function replay() {
   const t = current();
   if (!t) return;
-  audio.currentTime = cueIn(t);
+  audio.currentTime = startPoint(t);
   play();
 }
 
@@ -1986,6 +2002,7 @@ function renderNow() {
   $('timeDur').textContent = fmt(t?.duration || 0);
   const eight = state.settings.jumpEight && hasBeats(t);
   $('backCap').textContent = eight ? '−1 Achter' : '−5 s';
+  $('replayCap').textContent = t?.startAt != null ? 'Zum Start' : 'Von vorn';
   $('fwdCap').textContent = eight ? '+1 Achter' : '+5 s';
   $('miniTitle').textContent = t ? t.name : '';
   $('fadeBtn').hidden = isIOS;
@@ -2483,13 +2500,24 @@ function drawOverview() {
   if (t.cueOut != null) g.fillRect(outX - 1, TOP, 1, h - TOP);
   g.fillStyle = '#fff';
   g.fillRect(px - 1, 0, 2, h);
+  const sx = x(startPoint(t));
+  waveLayout.knobX = sx;
+  g.fillStyle = KNOB_C;
+  g.fillRect(sx - 1, 0, 2, h);
+  g.beginPath();
+  g.arc(sx, h - 7, 6, 0, 2 * Math.PI);
+  g.fill();
 }
 
 let zoomLayout = {};
+const KNOB_H = 30;
+const KNOB_C = '#22d3ee';
 function drawZoom() {
-  const { g, w, h } = prepCanvas(zoom);
+  const { g, w, h: hFull } = prepCanvas(zoom);
   const t = current();
   if (!t) return;
+  g.translate(0, KNOB_H);
+  const h = hFull - KNOB_H;
   const hi = hiCache.get(t.id);
   const span = state.settings.zoom;
   const cur = viewTime();
@@ -2600,6 +2628,50 @@ function drawZoom() {
   g.lineTo(w / 2 + 6, COUNT_H - 4);
   g.lineTo(w / 2, COUNT_H + 3);
   g.fill();
+
+  // Startpunkt: runder Griff oben mit gestrichelter Linie
+  g.translate(0, -KNOB_H);
+  const kx = X(startPoint(t));
+  const inView = kx >= -2 && kx <= w + 2;
+  zoomLayout.knob = { x: kx, inView, left: kx < 0 };
+  g.fillStyle = 'rgba(34,211,238,.08)';
+  g.fillRect(0, 0, w, KNOB_H - 2);
+  if (inView) {
+    g.strokeStyle = KNOB_C;
+    g.lineWidth = 2;
+    g.setLineDash([6, 4]);
+    g.beginPath();
+    g.moveTo(kx, KNOB_H / 2);
+    g.lineTo(kx, hFull);
+    g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = KNOB_C;
+    g.beginPath();
+    g.arc(kx, KNOB_H / 2, 12, 0, 2 * Math.PI);
+    g.fill();
+    g.fillStyle = '#05303a';
+    g.font = '800 11px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('S', kx, KNOB_H / 2 + 0.5);
+  } else {
+    // Griff liegt außerhalb: Hinweis am Rand, antippen springt hin
+    const left = kx < 0;
+    const label = left ? '◀ Start' : 'Start ▶';
+    g.font = '700 12px system-ui, sans-serif';
+    const tw = g.measureText(label).width + 16;
+    const x0 = left ? 4 : w - tw - 4;
+    g.fillStyle = KNOB_C;
+    g.beginPath();
+    g.roundRect ? g.roundRect(x0, 3, tw, KNOB_H - 8, 10) : g.rect(x0, 3, tw, KNOB_H - 8);
+    g.fill();
+    g.fillStyle = '#05303a';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(label, x0 + tw / 2, KNOB_H / 2 - 1);
+    zoomLayout.knob.edge = { x0, x1: x0 + tw };
+  }
+  g.textAlign = 'left';
 }
 
 let lastCountShown = null;
@@ -2658,16 +2730,24 @@ function hitMarker(items, x, tol = 14) {
 /* Fingerbedienung: senkrecht wischen = Seite scrollen (nichts passiert),
  * waagerecht ziehen = in der Musik schieben, kurz tippen = springen.
  * „Musik-Leiste sperren“ (⚙) schaltet beides für Auftritte ab. */
-function gesture(canvas, { onScrubStart, onScrubMove, onTap }) {
+function gesture(canvas, { onScrubStart, onScrubMove, onTap, grab }) {
   let g = null;
   canvas.addEventListener('pointerdown', (e) => {
     if (!current() || e.button === 2) return;
     g = { x0: e.clientX, y0: e.clientY, ly: e.clientY, t: performance.now(), mode: null, id: e.pointerId };
     canvas.setPointerCapture(e.pointerId);
+    // Startpunkt-Griff angefasst?
+    const h = grab?.(e);
+    if (h) { g.mode = 'knob'; g.knob = h; }
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!g || e.pointerId !== g.id) return;
     const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+    if (g.mode === 'knob') {
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) g.moved = true;
+      if (g.moved) { e.preventDefault(); g.knob.move(e); }
+      return;
+    }
     if (!g.mode) {
       if (Math.abs(dy) > 12 && Math.abs(dy) > 1.5 * Math.abs(dx)) g.mode = 'scroll';
       else if (Math.abs(dx) > 8 && Math.abs(dx) >= Math.abs(dy)) {
@@ -2684,6 +2764,7 @@ function gesture(canvas, { onScrubStart, onScrubMove, onTap }) {
     if (!g || e.pointerId !== g.id) return;
     const was = g;
     g = null;
+    if (was.mode === 'knob') return was.knob.end(e, !was.moved && !cancel);
     if (was.mode === 'scrub') return scrubEnd();
     if (cancel || was.mode) return;
     const dx = e.clientX - was.x0, dy = e.clientY - was.y0;
@@ -2698,6 +2779,12 @@ function gesture(canvas, { onScrubStart, onScrubMove, onTap }) {
 
 // Schmaler Streifen: tippen = an die Stelle springen, ziehen = schnell durchs Stück
 gesture(wave, {
+  grab: (e) => {
+    const r = wave.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    if (waveLayout.knobX == null || Math.abs(x - waveLayout.knobX) > 12) return null;
+    return knobHandler((ev) => clamp((ev.clientX - r.left) / r.width, 0, 1) * current().duration);
+  },
   onScrubStart: () => scrubStart(),
   onScrubMove: (e) => {
     const r = wave.getBoundingClientRect();
@@ -2715,7 +2802,44 @@ gesture(wave, {
 
 // Große Leiste: Musik mit dem Finger schieben, tippen = springen
 let zm0 = 0;
+let lastKnobTap = 0;
+function knobHandler(timeAt) {
+  const t = current();
+  return {
+    move: (e) => setStartPoint(t, timeAt(e), false),
+    end: (e, tap) => {
+      if (tap) {
+        const now = performance.now();
+        if (now - lastKnobTap < 400) { lastKnobTap = 0; return setStartPoint(t, null); } // doppelt = zurück an den Anfang
+        lastKnobTap = now;
+        toast('Startpunkt: ziehen zum Verschieben, doppelt tippen = zurück an den Anfang', 2500);
+        return;
+      }
+      setStartPoint(t, snap(t.startAt ?? 0));
+    },
+  };
+}
 gesture(zoom, {
+  grab: (e) => {
+    const k = zoomLayout.knob;
+    if (!k) return null;
+    const r = zoom.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    if (!k.inView) {
+      // Hinweis am Rand antippen: Ansicht zum Startpunkt
+      if (k.edge && y < KNOB_H + 4 && x >= k.edge.x0 - 6 && x <= k.edge.x1 + 6) {
+        return { move: () => {}, end: () => seek(startPoint(current())) };
+      }
+      return null;
+    }
+    const near = Math.abs(x - k.x);
+    if ((y < KNOB_H + 8 && near < 26) || near < 10) {
+      return knobHandler((ev) => zoomLayout.start + (ev.clientX - r.left) / zoomLayout.pxPerSec);
+    }
+    // oben in der Griff-Leiste irgendwo ziehen: Griff dorthin holen
+    if (y < KNOB_H) return knobHandler((ev) => zoomLayout.start + (ev.clientX - r.left) / zoomLayout.pxPerSec);
+    return null;
+  },
   onScrubStart: () => { zm0 = audio.currentTime; scrubStart(); },
   onScrubMove: (e, dx) => scrubTo(zm0 - dx / zoomLayout.pxPerSec),
   onTap: (e) => {
