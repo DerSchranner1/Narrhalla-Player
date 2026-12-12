@@ -1,4 +1,10 @@
+<div align="center">
+
+<img src="logo.svg" width="112" height="112" alt="Logo Narrhalla-Player">
+
 # Narrhalla Player (Draft)
+
+</div>
 
 Media-Player für Veranstaltungen der Narrhalla – als Ersatz für das bisherige Abspielen über den Lexis Audio Editor.
 Reine Browser-App ohne Installation und ohne Build-Schritt.

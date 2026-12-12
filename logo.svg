@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Narrhalla-Player">
+  <title>Narrhalla-Player</title>
+  <rect width="512" height="512" rx="112" fill="#B23A48"/>
+  <g transform="translate(0 20)">
+    <path d="M150 304 C150 240 132 196 112 156 C168 172 206 200 226 240 C232 190 244 150 256 112 C268 150 280 190 286 240 C306 200 344 172 400 156 C380 196 362 240 362 304 Z" fill="#FAF7F2"/>
+    <rect x="132" y="296" width="248" height="64" rx="32" fill="#FAF7F2"/>
+    <path d="M184 328v0M208 316v24M232 306v44M256 318v20M280 304v48M304 314v28M328 328v0" stroke="#B23A48" stroke-width="12" stroke-linecap="round"/>
+    <circle cx="112" cy="150" r="24" fill="#F2C14E"/>
+    <circle cx="256" cy="102" r="24" fill="#F2C14E"/>
+    <circle cx="400" cy="150" r="24" fill="#F2C14E"/>
+  </g>
+</svg>
