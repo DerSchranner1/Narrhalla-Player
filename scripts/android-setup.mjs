@@ -1,6 +1,6 @@
 // Passt das von Capacitor erzeugte Android-Projekt an:
 // - Narrhalla-Icon statt Capacitor-Standard
-// - Versionsnummer aus BUILD_NUMBER, damit Updates installierbar sind
+// - Versionsnummer (VERSION_CODE, steigt immer) und Versionsname aus APP_VERSION
 // - Mikrofon-Berechtigung (eigene Zählstimme)
 // - Hintergrund-Dienst, damit Wiedergabe und Bluetooth beim Sperren weiterlaufen
 // - Release-Build mit festem Schlüssel aus dem Repo (release.keystore), damit
@@ -19,11 +19,13 @@ for (const dir of readdirSync(res).filter((d) => d.startsWith('mipmap-'))) {
 const gradleFile = 'android/app/build.gradle';
 let gradle = readFileSync(gradleFile, 'utf8');
 
-const build = process.env.BUILD_NUMBER;
-if (build) {
+// versionCode muss bei jedem Update größer werden, sonst verweigert Android die Installation
+const code = process.env.VERSION_CODE || process.env.BUILD_NUMBER;
+const appVersion = (readFileSync('app.js', 'utf8').match(/APP_VERSION = '([^']+)'/) || [])[1] || '0.0.0';
+if (code) {
   gradle = gradle
-    .replace(/versionCode \d+/, `versionCode ${build}`)
-    .replace(/versionName "[^"]*"/, `versionName "0.1.${build}"`);
+    .replace(/versionCode \d+/, `versionCode ${code}`)
+    .replace(/versionName "[^"]*"/, `versionName "${appVersion}"`);
 }
 
 if (!gradle.includes('signingConfigs')) {

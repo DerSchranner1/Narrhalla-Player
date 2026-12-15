@@ -32,10 +32,12 @@ jobs:
 
       - name: Web-App in Android-Projekt verpacken
         run: |
+          # Versionsnummer für Android: Minuten seit 1.1.2026 – steigt immer, egal aus welchem
+          # Projekt oder Zweig gebaut wird (das alte Projekt kam bis Build 15, hier begann es wieder bei 1)
+          export VERSION_CODE=$(( ($(date +%s) - 1767225600) / 60 ))
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           npm ci
           npm run android:prepare
-        env:
-          BUILD_NUMBER: ${{ github.run_number }}
 
       - name: APK bauen
         working-directory: android
@@ -61,12 +63,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="Automatisch gebaute APK (Build ${{ github.run_number }}). Neue Versionen lassen sich über die alte installieren – Titel, Marker und Einstellungen bleiben erhalten."
+          NOTES="Automatisch gebaute APK aus ${GITHUB_REF_NAME} (Build ${{ github.run_number }}, Android-Versionsnummer ${VERSION_CODE}). Neue Versionen lassen sich über die alte installieren – Titel, Marker und Einstellungen bleiben erhalten."
           if gh release view apk-latest >/dev/null 2>&1; then
             # Datei austauschen statt Release zu löschen: der Link bleibt durchgehend gültig
             gh release upload apk-latest narrhalla-player.apk --clobber
-            gh release edit apk-latest --title "Narrhalla Player – Android (Build ${{ github.run_number }})" --notes "$NOTES" --prerelease
+            gh release edit apk-latest --title "Narrhalla Player $(grep -o "APP_VERSION = .[0-9.]*" app.js | grep -o "[0-9.]*$") – Android (${GITHUB_REF_NAME}, Build ${{ github.run_number }})" --notes "$NOTES" --prerelease
           else
             gh release create apk-latest narrhalla-player.apk --target "$GITHUB_SHA" \
-              --title "Narrhalla Player – Android (Build ${{ github.run_number }})" --notes "$NOTES" --prerelease
+              --title "Narrhalla Player $(grep -o "APP_VERSION = .[0-9.]*" app.js | grep -o "[0-9.]*$") – Android (${GITHUB_REF_NAME}, Build ${{ github.run_number }})" --notes "$NOTES" --prerelease
           fi
