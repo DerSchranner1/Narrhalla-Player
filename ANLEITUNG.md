@@ -8,7 +8,8 @@
 | Titel wechseln | oben auf den **Titelnamen ▾** tippen → Titel antippen |
 | Abspielen / Pause | großer oranger Knopf |
 | Stopp (zurück an den Anfang) | **Stopp** |
-| Nochmal | **Von vorn** oder **Ab Marker** (letzter Marker vor der aktuellen Stelle) |
+| Nochmal | **Zum Start** (ohne Griff: **Von vorn**) oder **Ab Marker** (letzter Marker vor der aktuellen Stelle) |
+| Startpunkt | runden Griff **„S“** oben in der Musik-Leiste ziehen; **Zum Start** und **Stopp** springen dorthin; doppelt auf den Griff tippen = wieder Anfang |
 | Springen | **−1 Achter / +1 Achter**, oder in die Musik-Leiste tippen |
 | In der Musik schieben | große Wellenform mit dem Finger nach links/rechts ziehen |
 | Sanft aufhören | **Sanft stoppen** – in 3 Sekunden leiser, dann Stopp |
